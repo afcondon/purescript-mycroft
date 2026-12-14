@@ -13,7 +13,7 @@ import Data.Tuple (Tuple(..))
 import Effect.Aff (Aff)
 import Effect.Class (liftEffect)
 import Effect.Console (log)
-import Mycroft.SmtLib (Result(..), addT, andT, app, assertNamed, checkSat, declareConst, declareEnum, distinct, getModel, getUnsatCore, inNewScope, intLit, lookupAtom, neqT, notT, produceModels, produceUnsatCores, tBool, tInt, var)
+import Mycroft.SmtLib (Result(..), addT, andT, app, assertNamed, checkSat, declareConst, declareEnum, distinct, getModel, getUnsatCore, inNewScope, intLit, lookupAtom, neqT, notT, orT, produceModels, produceUnsatCores, tBool, tInt, var)
 import Mycroft.SmtLib as Smt
 import Mycroft.Solver (newSolver, stop, z3Config)
 import Test.Assert (assertEqual, assertTrue')
@@ -89,5 +89,28 @@ run = do
     Smt.assert s (Smt.eqT (addT ys) (intLit 2))
     r <- checkSat s
     liftEffect (assertEqual { actual: r, expected: Sat })
+
+  liftEffect (log "SmtLib: empty connectives are the identities, and z3 takes them")
+  inNewScope s do
+    Smt.assert s (andT [])
+    Smt.assert s (notT (orT []))
+    Smt.assert s (Smt.eqT (addT []) (intLit 0))
+    Smt.assert s (distinct [])
+    r <- checkSat s
+    liftEffect (assertEqual { actual: r, expected: Sat })
+
+  liftEffect (log "SmtLib: one-element connectives are accepted")
+  inNewScope s do
+    q <- declareConst s "q" tBool
+    n <- declareConst s "n" tInt
+    Smt.assert s (andT [ q ])
+    Smt.assert s (orT [ q ])
+    Smt.assert s (Smt.eqT (addT [ n ]) (intLit 4))
+    Smt.assert s (distinct [ n ])
+    r <- checkSat s
+    liftEffect (assertEqual { actual: r, expected: Sat })
+    m <- getModel s
+    liftEffect (assertEqual { actual: lookupAtom m "q", expected: Just "true" })
+    liftEffect (assertEqual { actual: lookupAtom m "n", expected: Just "4" })
 
   stop s

@@ -3,9 +3,10 @@ package:
   description: >
     A thin SMT solver wrapper in the style of Haskell's simple-smt:
     s-expressions in, s-expressions out, a lockstep process session, and a small
-    SMTLib veneer — named assertions, models, unsat cores.
+    SMTLib veneer — named assertions, models, unsat cores, objectives,
+    soft assertions, checks under assumptions.
   publish:
-    version: 1.0.0
+    version: 1.1.0
     license: MIT
     location:
       githubOwner: afcondon
@@ -17,6 +18,7 @@ package:
     - either: ">=6.1.0 <7.0.0"
     - exceptions: ">=6.1.0 <7.0.0"
     - foldable-traversable: ">=6.0.0 <7.0.0"
+    - integers: ">=6.0.0 <7.0.0"
     - lists: ">=7.0.0 <8.0.0"
     - maybe: ">=6.0.0 <7.0.0"
     - ordered-collections: ">=3.2.0 <4.0.0"

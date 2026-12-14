@@ -25,7 +25,33 @@ bring him the facts and he pronounces.
 - `Mycroft.SmtLib` — the veneer: `declareEnum`, `declareConst`,
   `declareFun`, `assert`/`assertNamed`, `checkSat`, `getModel`,
   `getUnsatCore`, `push`/`pop`/`inNewScope`, term builders, and a
-  sum-of-ite cardinality helper (`countEq`).
+  sum-of-ite cardinality helper (`countEq`). Since 1.1:
+  - **optimisation** — `minimize`/`maximize` (several are
+    lexicographic, first added first; `setObjectivePriority` for Pareto
+    or box), `assertSoft` with a weight and a group, and
+    `getObjectives` to read each objective's value back;
+  - **assumptions** — `checkSatAssuming` and `getUnsatAssumptions`
+    (after `produceUnsatAssumptions`): ask "sat if these held?" without
+    asserting anything, and be told which of them were to blame;
+  - **reading values** — `getValue` on any terms, and `readInt` /
+    `lookupInt`, which read negative Ints (`(- 7)`) as well;
+  - **comparison and arithmetic** — `leT`, `ltT`, `geT`, `gtT`, `subT`,
+    `negT`, `mulT`, `divT`, `modT`;
+  - **scripts as values** — every command is a `Command` before it is
+    sent, so `printScript` writes a whole script (for `z3 file.smt2`)
+    without a solver, and `runScript` sends the same values in
+    lockstep. `runCommand` is the escape hatch for a response Mycroft
+    does not decode;
+  - **limits** — `setTimeLimit`, `getReasonUnknown`, `getStatistics`,
+    and `getInfo` for the rest.
+
+  The empty connectives are their identities: `andT []` is `true`,
+  `orT []` is `false`, `addT []` is `0`, `mulT []` is `1` and
+  `distinct []` is `true` (1.0 sent `(and)`, which z3 rejects).
+
+Everything above `Mycroft.Solver` is built on its one primitive,
+`command`, so a backend written against the `Transport` seam gets the
+new commands with no change.
 
 ## Companion packages (their own repos, published separately)
 
@@ -54,10 +80,49 @@ main = launchAff_ do
   stop s
 ```
 
+### Optimisation
+
+Two Ints in [0, 10] summing to at least 12; make `x` as small as
+possible, then, among those answers, `y`:
+
+```purescript
+main = launchAff_ do
+  s <- newSolver z3Config
+  x <- declareConst s "x" tInt
+  y <- declareConst s "y" tInt
+  assert s (andT [ leT (intLit 0) x, leT x (intLit 10), leT (intLit 0) y, leT y (intLit 10) ])
+  assert s (geT (addT [ x, y ]) (intLit 12))
+  minimize s x             -- first objective: ranked first
+  minimize s y
+  r <- checkSat s          -- Sat
+  objectives <- getObjectives s
+  -- map (readInt <<< _.value) objectives == [ Just 2, Just 10 ]
+  stop s
+```
+
+### Assumptions
+
+Ask about literals without asserting them, and get back the ones to
+blame:
+
+```purescript
+main = launchAff_ do
+  s <- newSolver z3Config
+  produceUnsatAssumptions s
+  p <- declareConst s "p" tBool
+  q <- declareConst s "q" tBool
+  r <- declareConst s "r" tBool
+  assert s (notT (andT [ p, q ]))
+  r1 <- checkSatAssuming s [ p, q, r ] -- Unsat
+  blamed <- getUnsatAssumptions s       -- [ p, q ]: r is not to blame
+  r2 <- checkSatAssuming s [ p, r ]     -- Sat: nothing was asserted, nothing to pop
+  stop s
+```
+
 ## Tests
 
 ```bash
-spago test                         # golden + property + z3 integration
+spago test                         # golden + property + z3 integration + optimisation
 ```
 
 Needs `z3` on `PATH`. The companion repos carry their own suites:
