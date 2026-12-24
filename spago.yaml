@@ -35,7 +35,7 @@ package:
       - quickcheck
 workspace:
   packageSet:
-    registry: 87.4.0
+    registry: 88.0.0
   extraPackages:
     baskerville-core:
       path: ../purescript-baskerville
